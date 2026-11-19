@@ -8,7 +8,7 @@ export async function getPublishedProjects(): Promise<Project[]> {
     const response = await databases.listDocuments(
       DATABASE_ID,
       PROJECTS_COLLECTION_ID,
-      [Query.equal('isPublished', true), Query.orderDesc('completedAt')]
+      [Query.equal('isPublished', true), Query.orderDesc('completedDate')]
     );
     return response.documents as Project[];
   } catch (error) {
@@ -38,7 +38,7 @@ export async function getProjectsByServiceType(serviceType: string): Promise<Pro
     const response = await databases.listDocuments(
       DATABASE_ID,
       PROJECTS_COLLECTION_ID,
-      [Query.equal('serviceType', serviceType), Query.equal('isPublished', true), Query.orderDesc('completedAt')]
+      [Query.equal('isPublished', true), Query.orderDesc('completedDate')]
     );
     return response.documents as Project[];
   } catch (error) {
@@ -74,7 +74,7 @@ export async function createProject(data: ProjectFormData): Promise<Project | nu
     return response as Project;
   } catch (error) {
     console.error('Error creating project:', error);
-    return null;
+    throw error;
   }
 }
 

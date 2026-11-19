@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createProject } from '@/lib/projects';
-import { uploadImage } from '@/lib/upload';
+import { deleteImage, uploadImage } from '@/lib/upload';
 import { ProjectFormData } from '@/types';
 import { slugify } from '@/lib/utils';
+import { buildSeoDescription, buildSeoTitle } from '@/lib/seo';
 
 export default function NewProjectPage() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function NewProjectPage() {
     try {
       setLoading(true);
       const imageId = await uploadImage(file);
-      setFormData({ ...formData, coverImage: imageId });
+      setFormData(prev => ({ ...prev, coverImage: imageId }));
     } catch (error) {
       console.error('Error uploading cover image:', error);
       alert('Lỗi upload ảnh cover');
@@ -48,7 +49,7 @@ export default function NewProjectPage() {
       setLoading(true);
       const uploadPromises = Array.from(files).map(file => uploadImage(file));
       const imageIds = await Promise.all(uploadPromises);
-      setFormData({ ...formData, gallery: [...formData.gallery, ...imageIds] });
+      setFormData(prev => ({ ...prev, gallery: [...prev.gallery, ...imageIds] }));
     } catch (error) {
       console.error('Error uploading gallery images:', error);
       alert('Lỗi upload ảnh gallery');
@@ -57,9 +58,40 @@ export default function NewProjectPage() {
     }
   };
 
-  const handleRemoveGalleryImage = (index: number) => {
-    const newGallery = formData.gallery.filter((_, idx) => idx !== index);
-    setFormData({ ...formData, gallery: newGallery });
+  const handleRemoveCoverImage = async () => {
+    if (!formData.coverImage) return;
+    if (!confirm('Bạn có chắc muốn xóa ảnh cover này?')) return;
+
+    setLoading(true);
+    const deleted = await deleteImage(formData.coverImage);
+    setLoading(false);
+
+    if (!deleted) {
+      alert('Không thể xóa ảnh cover');
+      return;
+    }
+
+    setFormData(prev => ({ ...prev, coverImage: '' }));
+  };
+
+  const handleRemoveGalleryImage = async (index: number) => {
+    const imageId = formData.gallery[index];
+    if (!imageId) return;
+    if (!confirm('Bạn có chắc muốn xóa ảnh này?')) return;
+
+    setLoading(true);
+    const deleted = await deleteImage(imageId);
+    setLoading(false);
+
+    if (!deleted) {
+      alert('Không thể xóa ảnh');
+      return;
+    }
+
+    setFormData(prev => ({
+      ...prev,
+      gallery: prev.gallery.filter((_, idx) => idx !== index),
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -72,7 +104,11 @@ export default function NewProjectPage() {
 
     try {
       setLoading(true);
-      await createProject(formData);
+      await createProject({
+        ...formData,
+        seoTitle: formData.seoTitle.slice(0, 60),
+        seoDescription: formData.seoDescription.slice(0, 60),
+      });
       alert('Tạo dự án thành công!');
       router.push('/admin/projects');
     } catch (error) {
@@ -84,12 +120,33 @@ export default function NewProjectPage() {
   };
 
   const handleTitleChange = (title: string) => {
-    setFormData({
-      ...formData,
+    setFormData(prev => ({
+      ...prev,
       title,
       slug: slugify(title),
       seoTitle: title,
-    });
+    }));
+  };
+
+  const handleGenerateSeo = () => {
+    const seoTitle = buildSeoTitle(formData.title, formData.location);
+    const seoDescription = buildSeoDescription(formData.content, formData.location);
+    const fullSlug = slugify(formData.title);
+    let slug = fullSlug;
+    if (fullSlug.length > 60) {
+      slug = fullSlug.slice(0, 60);
+      const lastHyphen = slug.lastIndexOf('-');
+      if (lastHyphen > 0) {
+        slug = slug.slice(0, lastHyphen);
+      }
+    }
+
+    setFormData(prev => ({
+      ...prev,
+      seoTitle,
+      seoDescription,
+      slug,
+    }));
   };
 
   return (
@@ -184,12 +241,20 @@ export default function NewProjectPage() {
               className="w-full px-4 py-2 border rounded-lg"
             />
             {formData.coverImage && (
-              <div className="mt-2">
+              <div className="mt-2 relative w-48">
                 <img
                   src={`https://sgp.cloud.appwrite.io/v1/storage/buckets/69843fba001b3a343ee8/files/${formData.coverImage}/view?project=6984107f001d794d3c29`}
                   alt="Cover Preview"
                   className="w-48 h-48 object-cover rounded-lg"
                 />
+                <button
+                  type="button"
+                  onClick={handleRemoveCoverImage}
+                  disabled={loading}
+                  className="absolute top-2 right-2 px-2 py-1 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 disabled:opacity-50"
+                >
+                  Xóa
+                </button>
               </div>
             )}
           </div>
@@ -228,11 +293,25 @@ export default function NewProjectPage() {
 
           {/* SEO Title */}
           <div>
-            <label className="block text-sm font-medium mb-2">SEO Title</label>
+            <button
+              type="button"
+              onClick={handleGenerateSeo}
+              disabled={!formData.title.trim() || !formData.content.trim()}
+              className="mb-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Tạo SEO tự động
+            </button>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-medium">SEO Title</label>
+              <span className={`text-xs ${formData.seoTitle.length > 60 ? 'text-red-600' : 'text-gray-500'}`}>
+                {formData.seoTitle.length}/60
+              </span>
+            </div>
             <input
               type="text"
+              maxLength={60}
               value={formData.seoTitle}
-              onChange={(e) => setFormData({ ...formData, seoTitle: e.target.value })}
+              onChange={(e) => setFormData(prev => ({ ...prev, seoTitle: e.target.value.slice(0, 60) }))}
               className="w-full px-4 py-2 border rounded-lg"
               placeholder="Tiêu đề SEO (mặc định dùng tiêu đề chính)"
             />
@@ -240,11 +319,17 @@ export default function NewProjectPage() {
 
           {/* SEO Description */}
           <div>
-            <label className="block text-sm font-medium mb-2">SEO Description</label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-medium">SEO Description</label>
+              <span className={`text-xs ${formData.seoDescription.length >= 60 ? 'text-red-600' : 'text-gray-500'}`}>
+                {formData.seoDescription.length}/60
+              </span>
+            </div>
             <textarea
               rows={2}
+              maxLength={60}
               value={formData.seoDescription}
-              onChange={(e) => setFormData({ ...formData, seoDescription: e.target.value })}
+              onChange={(e) => setFormData(prev => ({ ...prev, seoDescription: e.target.value.slice(0, 60) }))}
               className="w-full px-4 py-2 border rounded-lg"
               placeholder="Mô tả SEO"
             />

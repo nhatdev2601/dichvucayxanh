@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getProjectBySlug, getPublishedProjects } from '@/lib/projects';
 import { getImageUrl, formatDate } from '@/lib/utils';
 import JsonLdScript from '@/components/seo/JsonLdScript';
+import { markdownToHtml } from '@/lib/markdown';
 
 interface ProjectPageProps {
   params: Promise<{ slug: string }>;
@@ -125,8 +126,8 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
 
           {/* Content */}
           <div 
-            className="prose prose-lg max-w-none prose-headings:text-gray-900 prose-p:text-gray-700"
-            dangerouslySetInnerHTML={{ __html: project.content }}
+            className="prose prose-lg max-w-none prose-headings:text-gray-900 prose-headings:leading-tight prose-p:text-gray-700 prose-p:leading-relaxed prose-li:text-gray-700 prose-img:rounded-lg"
+            dangerouslySetInnerHTML={{ __html: markdownToHtml(project.content) }}
           />
 
           {/* CTA */}
