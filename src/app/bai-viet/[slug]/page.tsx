@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { getPostBySlug, getPublishedPosts } from '@/lib/posts';
+import { getPostBySlug } from '@/lib/posts';
 import { getImageUrl, formatDate } from '@/lib/utils';
 import JsonLdScript from '@/components/seo/JsonLdScript';
 
@@ -9,12 +9,7 @@ interface PostPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  const posts = await getPublishedPosts();
-  return posts.map((post) => ({
-    slug: post.slug,
-  }));
-}
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: PostPageProps): Promise<Metadata> {
   const { slug } = await params;
