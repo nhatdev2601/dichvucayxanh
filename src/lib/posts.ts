@@ -1,6 +1,6 @@
 import { databases, DATABASE_ID, POSTS_COLLECTION_ID } from './appwrite';
 import { Post, PostFormData } from '@/types';
-import { Query } from 'appwrite';
+import { ID, Permission, Query, Role } from 'appwrite';
 
 // Get all published posts
 export async function getPublishedPosts(): Promise<Post[]> {
@@ -49,49 +49,49 @@ export async function getPostsByCategory(category: string): Promise<Post[]> {
 
 // Get all posts (admin)
 export async function getAllPosts(): Promise<Post[]> {
-  try {
-    const response = await databases.listDocuments(
-      DATABASE_ID,
-      POSTS_COLLECTION_ID,
-      [Query.orderDesc('$createdAt'), Query.limit(100)]
-    );
-    return response.documents as Post[];
-  } catch (error) {
-    console.error('Error fetching all posts:', error);
-    return [];
-  }
+  const response = await databases.listDocuments(
+    DATABASE_ID,
+    POSTS_COLLECTION_ID,
+    [Query.orderDesc('$createdAt'), Query.limit(100)]
+  );
+  return response.documents as Post[];
+}
+
+// Get post by ID (admin)
+export async function getPostById(id: string): Promise<Post> {
+  const response = await databases.getDocument(
+    DATABASE_ID,
+    POSTS_COLLECTION_ID,
+    id
+  );
+  return response as Post;
 }
 
 // Create post (admin)
-export async function createPost(data: PostFormData): Promise<Post | null> {
-  try {
-    const response = await databases.createDocument(
-      DATABASE_ID,
-      POSTS_COLLECTION_ID,
-      'unique()',
-      data
-    );
-    return response as Post;
-  } catch (error) {
-    console.error('Error creating post:', error);
-    return null;
-  }
+export async function createPost(data: PostFormData): Promise<Post> {
+  const response = await databases.createDocument(
+    DATABASE_ID,
+    POSTS_COLLECTION_ID,
+    ID.unique(),
+    data,
+    [
+      Permission.read(Role.any()),
+      Permission.update(Role.users()),
+      Permission.delete(Role.users()),
+    ]
+  );
+  return response as Post;
 }
 
 // Update post (admin)
-export async function updatePost(id: string, data: Partial<PostFormData>): Promise<Post | null> {
-  try {
-    const response = await databases.updateDocument(
-      DATABASE_ID,
-      POSTS_COLLECTION_ID,
-      id,
-      data
-    );
-    return response as Post;
-  } catch (error) {
-    console.error('Error updating post:', error);
-    return null;
-  }
+export async function updatePost(id: string, data: Partial<PostFormData>): Promise<Post> {
+  const response = await databases.updateDocument(
+    DATABASE_ID,
+    POSTS_COLLECTION_ID,
+    id,
+    data
+  );
+  return response as Post;
 }
 
 // Delete post (admin)

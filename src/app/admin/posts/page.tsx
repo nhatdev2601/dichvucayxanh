@@ -3,11 +3,13 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { getAllPosts, deletePost } from '@/lib/posts';
+import { getImagePreviewUrl } from '@/lib/upload';
 import { Post } from '@/types';
 
 export default function PostsPage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     loadPosts();
@@ -15,9 +17,18 @@ export default function PostsPage() {
 
   async function loadPosts() {
     setIsLoading(true);
-    const data = await getAllPosts();
-    setPosts(data);
-    setIsLoading(false);
+    setLoadError('');
+    try {
+      const data = await getAllPosts();
+      setPosts(data);
+    } catch (error) {
+      console.error('Error loading posts:', error);
+      setLoadError(
+        error instanceof Error ? `Không thể tải bài viết: ${error.message}` : 'Không thể tải bài viết.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   async function handleDelete(id: string) {
@@ -49,6 +60,12 @@ export default function PostsPage() {
         </a>
       </div>
 
+      {loadError && (
+        <p role="alert" className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          {loadError}
+        </p>
+      )}
+
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <table className="w-full">
           <thead className="bg-gray-50">
@@ -63,12 +80,19 @@ export default function PostsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
+            {!loadError && posts.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
+                  Chưa có bài viết nào.
+                </td>
+              </tr>
+            )}
             {posts.map((post) => (
               <tr key={post.$id}>
                 <td className="px-6 py-4">
                   {post.coverImage && (
                     <img
-                      src={`https://sgp.cloud.appwrite.io/v1/storage/buckets/69843fba001b3a343ee8/files/${post.coverImage}/view?project=6984107f001d794d3c29&width=100&height=100`}
+                      src={getImagePreviewUrl(post.coverImage)}
                       alt={post.title}
                       className="w-16 h-12 object-cover rounded"
                     />

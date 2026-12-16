@@ -3,13 +3,14 @@
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPost } from '@/lib/posts';
-import { uploadImage } from '@/lib/upload';
+import { getImagePreviewUrl, uploadImage } from '@/lib/upload';
 import { PostFormData } from '@/types';
 import { slugify } from '@/lib/utils';
 
 export default function NewPostPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [formData, setFormData] = useState<PostFormData>({
     title: '',
     slug: '',
@@ -99,6 +100,7 @@ export default function NewPostPage() {
 
     try {
       setLoading(true);
+      setSubmitError('');
       const dataToSubmit = {
         ...formData,
         publishedAt: formData.isPublished ? (formData.publishedAt || new Date().toISOString()) : ''
@@ -108,7 +110,9 @@ export default function NewPostPage() {
       router.push('/admin/posts');
     } catch (error) {
       console.error('Error creating post:', error);
-      alert('Lỗi tạo bài viết');
+      setSubmitError(
+        error instanceof Error ? `Lỗi tạo bài viết: ${error.message}` : 'Lỗi tạo bài viết. Vui lòng thử lại.'
+      );
     } finally {
       setLoading(false);
     }
@@ -135,6 +139,7 @@ export default function NewPostPage() {
             <input
               type="text"
               required
+              maxLength={150}
               value={formData.title}
               onChange={(e) => handleTitleChange(e.target.value)}
               className="w-full px-4 py-2 border rounded-lg"
@@ -148,6 +153,7 @@ export default function NewPostPage() {
             <input
               type="text"
               required
+              maxLength={150}
               value={formData.slug}
               onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
               className="w-full px-4 py-2 border rounded-lg bg-gray-50"
@@ -160,6 +166,7 @@ export default function NewPostPage() {
             <label className="block text-sm font-medium mb-2">Trích dẫn *</label>
             <textarea
               required
+              maxLength={300}
               rows={3}
               value={formData.excerpt}
               onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
@@ -220,6 +227,7 @@ export default function NewPostPage() {
             <textarea
               ref={contentRef}
               required
+              maxLength={20000}
               rows={15}
               value={formData.content}
               onChange={(e) => setFormData({ ...formData, content: e.target.value })}
@@ -240,7 +248,7 @@ export default function NewPostPage() {
             {formData.coverImage && (
               <div className="mt-2">
                 <img
-                  src={`https://sgp.cloud.appwrite.io/v1/storage/buckets/69843fba001b3a343ee8/files/${formData.coverImage}/view?project=6984107f001d794d3c29`}
+                  src={getImagePreviewUrl(formData.coverImage)}
                   alt="Preview"
                   className="w-48 h-48 object-cover rounded-lg"
                 />
@@ -309,6 +317,7 @@ export default function NewPostPage() {
             <label className="block text-sm font-medium mb-2">SEO Title</label>
             <input
               type="text"
+              maxLength={160}
               value={formData.seoTitle}
               onChange={(e) => setFormData({ ...formData, seoTitle: e.target.value })}
               className="w-full px-4 py-2 border rounded-lg"
@@ -321,6 +330,7 @@ export default function NewPostPage() {
             <label className="block text-sm font-medium mb-2">SEO Description</label>
             <textarea
               rows={2}
+              maxLength={300}
               value={formData.seoDescription}
               onChange={(e) => setFormData({ ...formData, seoDescription: e.target.value })}
               className="w-full px-4 py-2 border rounded-lg"
@@ -353,6 +363,11 @@ export default function NewPostPage() {
           )}
 
           {/* Submit Buttons */}
+          {submitError && (
+            <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+              {submitError}
+            </p>
+          )}
           <div className="flex gap-4">
             <button
               type="submit"
